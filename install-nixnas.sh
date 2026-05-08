@@ -84,6 +84,49 @@ ask_user_credentials() {
   info "User $USERNAME configured."
 }
 
+ask_network_config() {
+  echo ""
+  prompt "Configure networking:"
+  echo "  1) DHCP (automatic)"
+  echo "  2) Static IP"
+  read -r net_opt
+
+  case "$net_opt" in
+    2)
+      NET_USE_DHCP=false
+      prompt "Enter interface name [eth0]:"
+      read -r NET_IFACE
+      NET_IFACE=${NET_IFACE:-eth0}
+
+      prompt "Enter IP address with prefix (e.g. 192.168.1.100/24):"
+      read -r NET_IP
+      NET_ADDR="${NET_IP%/*}"
+      NET_PREFIX="${NET_IP#*/}"
+
+      if [[ "$NET_ADDR" == "$NET_PREFIX" ]]; then
+        error "Missing prefix length (e.g. /24)."
+        exit 1
+      fi
+
+      prompt "Enter gateway:"
+      read -r NET_GW
+
+      prompt "Enter DNS servers (comma-separated, e.g. 1.1.1.1,8.8.8.8):"
+      read -r NET_DNS
+      NET_DNS_NIX=""
+      IFS=',' read -ra dns_arr <<< "$NET_DNS"
+      for dns in "${dns_arr[@]}"; do
+        dns=$(echo "$dns" | xargs)
+        NET_DNS_NIX+="\"$dns\" "
+      done
+      ;;
+    *)
+      NET_USE_DHCP=true
+      ;;
+  esac
+  info "Network configured."
+}
+
 confirm_destructive() {
   echo ""
   warn "This will DESTROY ALL DATA on $DISK!"
@@ -195,6 +238,22 @@ generate_nixos_config() {
 }
 FLAKE
 
+  local networking_cfg=""
+  if [[ "$NET_USE_DHCP" == "true" ]]; then
+    networking_cfg="  networking.useDHCP = true;"
+  else
+    networking_cfg=$(cat <<NET
+  networking.useDHCP = false;
+  networking.interfaces."$NET_IFACE".ipv4.addresses = [ {
+    address = "$NET_ADDR";
+    prefixLength = $NET_PREFIX;
+  } ];
+  networking.defaultGateway = "$NET_GW";
+  networking.nameservers = [ $NET_DNS_NIX];
+NET
+)
+  fi
+
   info "Writing configuration.nix ..."
   cat > /mnt/etc/nixos/configuration.nix <<CONFIG
 { config, pkgs, lib, ... }: {
@@ -231,6 +290,8 @@ FLAKE
     device = "$pool_name/tmp";
     fsType = "zfs";
   };
+
+  $networking_cfg
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
@@ -305,6 +366,7 @@ main() {
   select_disk
   ask_hostname
   ask_user_credentials
+  ask_network_config
   confirm_destructive
 
   partition_disk
@@ -318,6 +380,9 @@ main() {
   info "NixOS NAS has been installed to $DISK!"
   info "Hostname: $HOSTNAME"
   info "User: $USERNAME (password you provided)"
+  if [[ "$NET_USE_DHCP" != "true" ]]; then
+    info "Static IP: $NET_ADDR/$NET_PREFIX"
+  fi
   info "Cockpit web UI will be available at: https://$HOSTNAME:9090"
   info "You may now reboot."
 }

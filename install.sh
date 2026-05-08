@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+CYAN='\033[0;36m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+info()  { echo -e "${GREEN}[INFO]${NC} $*"; }
+warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
+error() { echo -e "${RED}[ERROR]${NC} $*"; }
+prompt(){ echo -e "${CYAN}[INPUT]${NC} $*"; }
+
+AVAILABLE_DISKS=()
+select_disk() {
+  echo ""
+  info "Available disks:"
+  local i=0
+  while read -r line; do
+    local name="$line"
+    local model
+    local size
+    model=$(lsblk -dn -o MODEL "/dev/$name" 2>/dev/null || echo "unknown")
+    size=$(lsblk -dn -o SIZE "/dev/$name" 2>/dev/null || echo "?")
+    echo "  [$i] /dev/$name  ($model, $size)"
+    AVAILABLE_DISKS[$i]="/dev/$name"
+    ((i++))
+  done < <(lsblk -dn -o NAME -e 7,11,1,2,252)
+
+  if [[ $i -eq 0 ]]; then
+    error "No disks found!"
+    exit 1
+  fi
+
+  echo ""
+  prompt "Enter disk number to install onto:"
+  read -r disk_idx
+  echo ""
+
+  if ! [[ "$disk_idx" =~ ^[0-9]+$ ]] || [[ $disk_idx -ge ${#AVAILABLE_DISKS[@]} ]]; then
+    error "Invalid selection."
+    exit 1
+  fi
+
+  DISK="${AVAILABLE_DISKS[$disk_idx]}"
+  info "Selected disk: $DISK"
+}
+
+ask_hostname() {
+  prompt "Enter hostname for the installed system:"
+  read -r HOSTNAME
+  if [[ -z "$HOSTNAME" ]]; then
+    error "Hostname cannot be empty."
+    exit 1
+  fi
+  info "Hostname set to: $HOSTNAME"
+}
+
+ask_user_credentials() {
+  prompt "Enter username for the primary user:"
+  read -r USERNAME
+  if [[ -z "$USERNAME" ]]; then
+    error "Username cannot be empty."
+    exit 1
+  fi
+
+  prompt "Enter password for $USERNAME:"
+  read -rs PASSWORD
+  echo ""
+  if [[ -z "$PASSWORD" ]]; then
+    error "Password cannot be empty."
+    exit 1
+  fi
+
+  prompt "Confirm password:"
+  read -rs PASSWORD_CONFIRM
+  echo ""
+  if [[ "$PASSWORD" != "$PASSWORD_CONFIRM" ]]; then
+    error "Passwords do not match."
+    exit 1
+  fi
+
+  info "User $USERNAME configured."
+}
+
+confirm_destructive() {
+  echo ""
+  warn "This will DESTROY ALL DATA on $DISK!"
+  echo ""
+  prompt "Type YES (in uppercase) to continue:"
+  read -r confirm
+  if [[ "$confirm" != "YES" ]]; then
+    info "Aborted."
+    exit 1
+  fi
+}
+
+partition_disk() {
+  info "Partitioning $DISK ..."
+
+  sgdisk --zap-all "$DISK"
+  sgdisk --clear "$DISK"
+
+  blkdiscard -f "$DISK" 2>/dev/null || true
+
+  sgdisk --new=1:0:+1G --typecode=1:ef00 --change-name=1:ESP "$DISK"
+  sgdisk --new=2:0:0   --typecode=2:bf00 --change-name=2:ZFS  "$DISK"
+
+  sgdisk --print "$DISK"
+
+  PART_BOOT="${DISK}1"
+  PART_ZFS="${DISK}2"
+
+  # Wait for kernel to pick up new partitions
+  sleep 2
+  partprobe "$DISK" 2>/dev/null || true
+  sleep 1
+
+  info "Formatting ESP as FAT32 ..."
+  mkfs.fat -F 32 -n ESP "$PART_BOOT"
+}
+
+create_zpool() {
+  local pool_name="rpool"
+  local zfs_part="$PART_ZFS"
+
+  info "Creating ZFS pool: $pool_name on $zfs_part ..."
+  zpool create -f \
+    -o ashift=12 \
+    -o autotrim=on \
+    -O atime=off \
+    -O compression=zstd \
+    -O mountpoint=/ \
+    -O xattr=sa \
+    -O acltype=posixacl \
+    -O normalization=formD \
+    -R /mnt \
+    "$pool_name" "$zfs_part"
+
+  info "Creating ZFS datasets ..."
+  zfs create -o mountpoint=legacy "$pool_name/root"
+  zfs create -o mountpoint=legacy "$pool_name/nix"
+  zfs create -o mountpoint=legacy "$pool_name/home"
+  zfs create -o mountpoint=legacy "$pool_name/var"
+  zfs create -o mountpoint=legacy "$pool_name/tmp"
+
+  # Optional: swap on ZFS (volatile)
+  # zfs create -V 8G -b 4K -o logbias=throughput -o sync=always -o primarycache=metadata -o com.sun:auto-snapshot=false "$pool_name/swap"
+  # mkswap -f "/dev/zvol/$pool_name/swap"
+
+  info "Mounting datasets ..."
+  mount -t zfs "$pool_name/root" /mnt
+  mkdir -p /mnt/{boot,nix,home,var,tmp}
+  mount -t zfs "$pool_name/nix"   /mnt/nix
+  mount -t zfs "$pool_name/home"  /mnt/home
+  mount -t zfs "$pool_name/var"   /mnt/var
+  mount -t zfs "$pool_name/tmp"   /mnt/tmp
+  chmod 1777 /mnt/tmp
+
+  mkdir -p /mnt/boot
+  mount "$PART_BOOT" /mnt/boot
+}
+
+generate_host_id() {
+  HOSTID=$(head -c4 /dev/urandom | od -A none -t x4 | tr -d ' ')
+  info "Generated hostId: $HOSTID"
+}
+
+generate_nixos_config() {
+  info "Generating hardware config ..."
+  nixos-generate-config --root /mnt --no-filesystems
+
+  local filesystems_cfg=""
+  local pool_name="rpool"
+
+  filesystems_cfg=$(cat <<FILESYSTEMS
+  boot.supportedFilesystems = [ "zfs" ];
+  boot.zfs.enableUnstable = true;
+  networking.hostId = "$HOSTID";
+
+  fileSystems."/" = {
+    device = "$pool_name/root";
+    fsType = "zfs";
+  };
+
+  fileSystems."/nix" = {
+    device = "$pool_name/nix";
+    fsType = "zfs";
+  };
+
+  fileSystems."/home" = {
+    device = "$pool_name/home";
+    fsType = "zfs";
+  };
+
+  fileSystems."/var" = {
+    device = "$pool_name/var";
+    fsType = "zfs";
+  };
+
+  fileSystems."/tmp" = {
+    device = "$pool_name/tmp";
+    fsType = "zfs";
+  };
+FILESYSTEMS
+)
+
+  info "Writing system configuration.nix ..."
+  cat > /mnt/etc/nixos/configuration.nix <<CONFIG
+{ config, pkgs, ... }: {
+  imports = [ ./hardware-configuration.nix ];
+
+  networking.hostName = "$HOSTNAME";
+
+  $filesystems_cfg
+
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+
+  time.timeZone = "UTC";
+
+  services.openssh.enable = true;
+
+  users.users.root = {
+    openssh.authorizedKeys.keys = [];
+  };
+
+  users.users."$USERNAME" = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" ];
+    initialPassword = "$PASSWORD";
+  };
+
+  environment.systemPackages = with pkgs; [
+    vim
+    git
+    htop
+    zfs
+  ];
+
+  system.stateVersion = "25.11";
+}
+CONFIG
+}
+
+run_install() {
+  info "Running nixos-install ..."
+  nixos-install --no-root-passwd --root /mnt <<<""
+  info "Installation complete!"
+}
+
+unmount_cleanup() {
+  info "Unmounting ..."
+  umount -R /mnt 2>/dev/null || true
+  zpool export rpool 2>/dev/null || true
+}
+
+cleanup() {
+  warn "Installation failed or was interrupted. Cleaning up ..."
+  unmount_cleanup
+}
+trap cleanup ERR
+
+main() {
+  echo ""
+  echo "=============================="
+  echo "  NixOS + ZFS Installer"
+  echo "=============================="
+  echo ""
+
+  if [[ $EUID -ne 0 ]]; then
+    error "This script must be run as root."
+    exit 1
+  fi
+
+  select_disk
+  ask_hostname
+  ask_user_credentials
+  confirm_destructive
+
+  partition_disk
+  create_zpool
+  generate_host_id
+  generate_nixos_config
+  run_install
+  unmount_cleanup
+
+  echo ""
+  info "NixOS has been installed to $DISK!"
+  info "Hostname: $HOSTNAME"
+  info "User: $USERNAME (password you provided)"
+  info "You may now reboot."
+}
+
+main "$@"

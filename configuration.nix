@@ -1,0 +1,59 @@
+{ config, pkgs, ... }:
+let
+  basic-installer = pkgs.writeShellScriptBin "install" (builtins.readFile ./install.sh);
+  nas-installer = pkgs.writeShellScriptBin "install-nixnas" (builtins.readFile ./install-nixnas.sh);
+
+  menu-script = pkgs.writeShellScriptBin "nixos-installer" ''
+    while true; do
+      clear
+      echo "=============================="
+      echo "  NixOS Custom Installer"
+      echo "=============================="
+      echo ""
+      echo "1) Install NixOS (basic)"
+      echo "2) Install NixOS NAS (Cockpit + ZFS + Samba)"
+      echo "3) Reboot"
+      echo "4) Shutdown"
+      echo ""
+      printf "Select option: "
+      read -r opt
+      case "$opt" in
+        1) install ;;
+        2) install-nixnas ;;
+        3) reboot ;;
+        4) poweroff ;;
+        *) continue ;;
+      esac
+      echo ""
+      echo "Returning to menu in 5 seconds..."
+      sleep 5
+    done
+  '';
+in {
+  isoImage.isoBaseName = "nixos-custom";
+  networking.hostName = "nixosusbiso";
+  system.stateVersion = "25.11";
+
+  boot.supportedFilesystems = [ "zfs" ];
+  boot.zfs.enableUnstable = true;
+  networking.hostId = "deadbeef";
+
+  services.getty.autologinUser = "root";
+
+  programs.bash.loginShellInit = ''
+    if [ "$(id -u)" = 0 ] && [ -t 0 ] && [ -z "$INSTALLER_DONE" ]; then
+      export INSTALLER_DONE=1
+      nixos-installer
+    fi
+  '';
+
+  environment.systemPackages = with pkgs; [
+    basic-installer
+    nas-installer
+    menu-script
+    vim
+    git
+    htop
+    zfs
+  ];
+}

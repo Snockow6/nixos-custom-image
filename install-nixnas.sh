@@ -12,38 +12,37 @@ warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*"; }
 prompt(){ echo -e "${CYAN}[INPUT]${NC} $*"; }
 
-AVAILABLE_DISKS=()
 select_disk() {
   echo ""
   info "Available disks:"
-  local i=0
-  while read -r line; do
-    local name="$line"
-    local model
-    local size
-    model=$(lsblk -dn -o MODEL "/dev/$name" 2>/dev/null || echo "unknown")
-    size=$(lsblk -dn -o SIZE "/dev/$name" 2>/dev/null || echo "?")
-    echo "  [$i] /dev/$name  ($model, $size)"
-    AVAILABLE_DISKS[$i]="/dev/$name"
-    ((i++))
-  done < <(lsblk -dn -o NAME -e 7,11,1,2,252)
+  mapfile -t disk_names < <(lsblk -dn -o NAME -e 7,11,1,2)
 
-  if [[ $i -eq 0 ]]; then
+  if [[ ${#disk_names[@]} -eq 0 ]]; then
     error "No disks found!"
     exit 1
   fi
+
+  local i=0
+  for name in "${disk_names[@]}"; do
+    local model size
+    model=$(lsblk -dn -o MODEL "/dev/$name" 2>/dev/null || echo "unknown")
+    size=$(lsblk -dn -o SIZE "/dev/$name" 2>/dev/null || echo "?")
+    echo "  [$i] /dev/$name  ($model, $size)"
+    ((i++))
+  done
 
   echo ""
   prompt "Enter disk number to install onto:"
   read -r disk_idx
   echo ""
+  disk_idx="${disk_idx// /}"
 
-  if ! [[ "$disk_idx" =~ ^[0-9]+$ ]] || [[ $disk_idx -ge ${#AVAILABLE_DISKS[@]} ]]; then
+  if ! [[ "$disk_idx" =~ ^[0-9]+$ ]] || [[ $disk_idx -ge ${#disk_names[@]} ]]; then
     error "Invalid selection."
     exit 1
   fi
 
-  DISK="${AVAILABLE_DISKS[$disk_idx]}"
+  DISK="/dev/${disk_names[$disk_idx]}"
   info "Selected disk: $DISK"
 }
 
@@ -388,3 +387,5 @@ main() {
 }
 
 main "$@"
+
+# Script version: 1.0.0

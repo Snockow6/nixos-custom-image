@@ -176,7 +176,7 @@ generate_nixos_config() {
 
   filesystems_cfg=$(cat <<FILESYSTEMS
   boot.supportedFilesystems = [ "zfs" ];
-  boot.zfs.enableUnstable = true;
+  boot.zfs.package = pkgs.zfs_unstable;
   networking.hostId = "$HOSTID";
 
   fileSystems."/" = {

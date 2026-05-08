@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 let
   basic-installer = pkgs.writeShellScriptBin "install" (builtins.readFile ./install.sh);
   nas-installer = pkgs.writeShellScriptBin "install-nixnas" (builtins.readFile ./install-nixnas.sh);
@@ -30,15 +30,16 @@ let
     done
   '';
 in {
-  isoImage.isoBaseName = "nixos-custom";
+  image.baseName = lib.mkForce "nixos-custom";
   networking.hostName = "nixosusbiso";
   system.stateVersion = "25.11";
 
   boot.supportedFilesystems = [ "zfs" ];
-  boot.zfs.enableUnstable = true;
+  boot.zfs.package = pkgs.zfs_unstable;
+  boot.zfs.forceImportRoot = false;
   networking.hostId = "deadbeef";
 
-  services.getty.autologinUser = "root";
+  services.getty.autologinUser = lib.mkForce "root";
 
   programs.bash.loginShellInit = ''
     if [ "$(id -u)" = 0 ] && [ -t 0 ] && [ -z "$INSTALLER_DONE" ]; then

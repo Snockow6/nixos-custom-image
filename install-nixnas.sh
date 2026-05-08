@@ -204,7 +204,7 @@ FLAKE
   nixpkgs.config.allowUnfree = true;
 
   boot.supportedFilesystems = [ "zfs" ];
-  boot.zfs.enableUnstable = true;
+  boot.zfs.package = pkgs.zfs_unstable;
   networking.hostId = "$HOSTID";
 
   fileSystems."/" = {

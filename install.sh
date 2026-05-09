@@ -141,8 +141,8 @@ confirm_destructive() {
 partition_disk() {
   info "Partitioning $DISK ..."
 
-  sgdisk --zap-all "$DISK"
-  sgdisk --clear "$DISK"
+  sgdisk --zap-all "$DISK" 2>/dev/null || true
+  sgdisk --clear "$DISK" 2>/dev/null || true
 
   blkdiscard -f "$DISK" 2>/dev/null || true
 

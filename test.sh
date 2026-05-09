@@ -52,6 +52,7 @@ check() {
 
 check install.sh
 check install-nixnas.sh
+check install-testing.sh
 
 echo ""
 echo "================================"

@@ -170,6 +170,7 @@ confirm_destructive() {
 partition_disk() {
   info "Partitioning $DISK ..."
 
+  wipefs -a "$DISK" 2>/dev/null || true
   sgdisk --zap-all "$DISK"
   sgdisk --clear "$DISK"
 

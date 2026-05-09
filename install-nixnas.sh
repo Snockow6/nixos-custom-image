@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+LOG_FILE="/tmp/nixos-install-nas.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+echo "[LOG] Logging to $LOG_FILE"
+
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 CYAN='\033[0;36m'

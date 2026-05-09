@@ -231,6 +231,9 @@ create_zpool() {
 
   mkdir -p /mnt/boot
   mount "$PART_BOOT" /mnt/boot
+
+  mkdir -p /mnt/etc/zfs
+  cp /etc/zfs/zpool.cache /mnt/etc/zfs/ 2>/dev/null || true
 }
 
 generate_host_id() {
@@ -295,7 +298,9 @@ NET
   nixos.enableFlakesAtStartup = true;
 
   boot.supportedFilesystems = [ "zfs" ];
+  boot.initrd.supportedFilesystems = [ "zfs" ];
   boot.zfs.package = pkgs.zfs_unstable;
+  boot.zfs.forceImportRoot = true;
   networking.hostId = "$HOSTID";
 
   fileSystems."/" = {

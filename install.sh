@@ -235,6 +235,10 @@ generate_nixos_config() {
 }
 FLAKE
 
+  info "Generating flake.lock to pin exact nixpkgs revision ..."
+  nix --experimental-features 'nix-command flakes' flake lock /mnt/etc/nixos 2>/dev/null || \
+    warn "flake.lock generation failed (non-fatal)"
+
   local filesystems_cfg=""
 
   filesystems_cfg=$(cat <<FILESYSTEMS

@@ -232,6 +232,11 @@ detect_timezone() {
   info "Detected timezone: $TIMEZONE"
 }
 
+generate_host_id() {
+  HOSTID=$(head -c4 /dev/urandom | od -A none -t x4 | tr -d ' ')
+  info "Generated hostId: $HOSTID"
+}
+
 generate_nixos_config() {
   info "Generating hardware config ..."
   nixos-generate-config --root /mnt --no-filesystems
@@ -288,8 +293,10 @@ NET
   networking.hostName = "$HOSTNAME";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  boot.supportedFilesystems = [ "btrfs" ];
-  boot.initrd.supportedFilesystems = [ "btrfs" ];
+  boot.supportedFilesystems = [ "btrfs" "zfs" ];
+  boot.initrd.supportedFilesystems = [ "btrfs" "zfs" ];
+  boot.zfs.package = pkgs.zfs_unstable;
+  networking.hostId = "$HOSTID";
 
   fileSystems."/" = {
     device = "$root_disk";
@@ -401,6 +408,7 @@ main() {
 
   partition_disk
   create_btrfs
+  generate_host_id
   detect_timezone
   generate_nixos_config
   run_install

@@ -181,7 +181,7 @@ partition_disk() {
   sgdisk --print "$DISK"
 
   PART_BOOT="${DISK}1"
-  PART_ZFS="${DISK}2"
+  PART_ROOT="${DISK}2"
 
   # Wait for kernel to pick up new partitions
   sleep 2
@@ -193,7 +193,7 @@ partition_disk() {
 }
 
 create_btrfs() {
-  local btrfs_part="$PART_ZFS"
+  local btrfs_part="$PART_ROOT"
 
   info "Formatting $btrfs_part as Btrfs ..."
   mkfs.btrfs -f -L NIXOS_ROOT "$btrfs_part"
@@ -233,11 +233,6 @@ detect_timezone() {
   fi
   TIMEZONE="${TIMEZONE:-UTC}"
   info "Detected timezone: $TIMEZONE"
-}
-
-generate_host_id() {
-  HOSTID=$(head -c4 /dev/urandom | od -A none -t x4 | tr -d ' ')
-  info "Generated hostId: $HOSTID"
 }
 
 generate_nixos_config() {
@@ -296,10 +291,8 @@ NET
   networking.hostName = "$HOSTNAME";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  boot.supportedFilesystems = [ "btrfs" "zfs" ];
-  boot.initrd.supportedFilesystems = [ "btrfs" "zfs" ];
-  boot.zfs.package = pkgs.zfs_unstable;
-  networking.hostId = "$HOSTID";
+  boot.supportedFilesystems = [ "btrfs" ];
+  boot.initrd.supportedFilesystems = [ "btrfs" ];
 
   fileSystems."/" = {
     device = "$root_disk";
@@ -341,7 +334,6 @@ NET
   services.openssh.enable = true;
 
   services.cockpit = {
-    enableZfs = true;
     enableMachines = true;
     origins = [
       "https://$HOSTNAME:9090"
@@ -365,7 +357,6 @@ NET
     git
     htop
     btrfs-progs
-    zfs
   ];
 
   system.stateVersion = "25.11";
@@ -411,7 +402,6 @@ main() {
 
   partition_disk
   create_btrfs
-  generate_host_id
   detect_timezone
   generate_nixos_config
   run_install

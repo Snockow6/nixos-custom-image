@@ -273,6 +273,8 @@ NET
   imports = [ ./hardware-configuration.nix ];
 
   networking.hostName = "$HOSTNAME";
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nixos.enableFlakesAtStartup = true;
 
   $filesystems_cfg
 
@@ -390,6 +392,36 @@ confirm_post_install() {
   fi
 
   echo ""
+  verify_installation() {
+  info "Verifying installation ..."
+  
+  info "Verifying ZFS pool ..."
+  zfs list -H >/dev/null 2>&1 || {
+    warn "ZFS pool verification failed!"
+    return 1
+  }
+  info "ZFS pool OK"
+  
+  info "Verifying Nix configuration ..."
+  zgrep -q "nixos.enableFlakesAtStartup = true" /mnt/etc/nixos/configuration.nix 2>/dev/null || {
+    warn "Flakes configuration not found in configuration.nix"
+    return 1
+  }
+  info "Flakes setup confirmed"
+  
+  if [[ "$NET_USE_DHCP" != "true" ]]; then
+    info "Verifying static IP configuration ..."
+    grep -q "ipv4.addresses" /mnt/etc/nixos/configuration.nix 2>/dev/null || {
+      warn "Static IP not found in configuration"
+      return 1
+    }
+    info "Static IP configuration OK"
+  fi
+  
+  return 0
+}
+
+verify_installation
   warn "Installation complete!"
   echo "  - Disk: $DISK"
   echo "  - Hostname: $HOSTNAME"

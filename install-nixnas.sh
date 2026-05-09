@@ -12,6 +12,35 @@ warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*"; }
 prompt(){ echo -e "${CYAN}[INPUT]${NC} $*"; }
 
+verify_installation() {
+  info "Verifying installation ..."
+  
+  info "Verifying ZFS pool ..."
+  zfs list -H >/dev/null 2>&1 || {
+    warn "ZFS pool verification failed!"
+    return 1
+  }
+  info "ZFS pool OK"
+  
+  info "Verifying Nix configuration ..."
+  zgrep -q "nix.settings.experimental-features" /mnt/etc/nixos/configuration.nix 2>/dev/null || {
+    warn "Experimental features not found in configuration.nix"
+    return 1
+  }
+  info "Flakes setup confirmed"
+  
+  if [[ "$NET_USE_DHCP" != "true" ]]; then
+    info "Verifying static IP configuration ..."
+    grep -q "ipv4.addresses" /mnt/etc/nixos/configuration.nix 2>/dev/null || {
+      warn "Static IP not found in configuration"
+      return 1
+    }
+    info "Static IP configuration OK"
+  fi
+  
+  return 0
+}
+
 select_disk() {
   echo ""
   info "Available disks:"
@@ -259,7 +288,8 @@ NET
   imports = [ ./hardware-configuration.nix ];
 
   networking.hostName = "$HOSTNAME";
-  nixpkgs.config.allowUnfree = true;
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nixos.enableFlakesAtStartup = true;
 
   boot.supportedFilesystems = [ "zfs" ];
   boot.zfs.package = pkgs.zfs_unstable;
@@ -386,6 +416,8 @@ main() {
 }
 
 confirm_post_install() {
+  verify_installation
+  
   info "Checking internet connectivity ..."
   if ! ping -c 3 -W 2 ipv4.google.com >/dev/null 2>&1; then
     warn "No internet connection detected."

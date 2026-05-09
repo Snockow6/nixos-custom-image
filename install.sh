@@ -147,12 +147,12 @@ partition_disk() {
   blkdiscard -f "$DISK" 2>/dev/null || true
 
   sgdisk --new=1:0:+1G --typecode=1:ef00 --change-name=1:ESP "$DISK"
-  sgdisk --new=2:0:0   --typecode=2:bf00 --change-name=2:ZFS  "$DISK"
+  sgdisk --new=2:0:0   --typecode=2:8300 --change-name=2:NIXOS_ROOT  "$DISK"
 
   sgdisk --print "$DISK"
 
   PART_BOOT="${DISK}1"
-  PART_ZFS="${DISK}2"
+  PART_ROOT="${DISK}2"
 
   # Wait for kernel to pick up new partitions
   sleep 2
@@ -163,53 +163,33 @@ partition_disk() {
   mkfs.fat -F 32 -n ESP "$PART_BOOT"
 }
 
-create_zpool() {
-  local pool_name="rpool"
-  local zfs_part="$PART_ZFS"
+create_btrfs() {
+  local btrfs_part="$PART_ROOT"
 
-  info "Creating ZFS pool: $pool_name on $zfs_part ..."
-  zpool create -f \
-    -o ashift=12 \
-    -o autotrim=on \
-    -O atime=off \
-    -O compression=zstd \
-    -O mountpoint=/ \
-    -O xattr=sa \
-    -O acltype=posixacl \
-    -O normalization=formD \
-    -R /mnt \
-    "$pool_name" "$zfs_part"
+  info "Formatting $btrfs_part as Btrfs ..."
+  mkfs.btrfs -f -L NIXOS_ROOT "$btrfs_part"
 
-  info "Creating ZFS datasets ..."
-  zfs create -o mountpoint=legacy "$pool_name/root"
-  zfs create -o mountpoint=legacy "$pool_name/nix"
-  zfs create -o mountpoint=legacy "$pool_name/home"
-  zfs create -o mountpoint=legacy "$pool_name/var"
-  zfs create -o mountpoint=legacy "$pool_name/tmp"
+  info "Creating Btrfs subvolumes ..."
+  mount "$btrfs_part" /mnt
+  btrfs subvolume create /mnt/@
+  btrfs subvolume create /mnt/@nix
+  btrfs subvolume create /mnt/@home
+  btrfs subvolume create /mnt/@var
+  btrfs subvolume create /mnt/@tmp
+  umount /mnt
 
-  # Optional: swap on ZFS (volatile)
-  # zfs create -V 8G -b 4K -o logbias=throughput -o sync=always -o primarycache=metadata -o com.sun:auto-snapshot=false "$pool_name/swap"
-  # mkswap -f "/dev/zvol/$pool_name/swap"
-
-  info "Mounting datasets ..."
-  mount -t zfs "$pool_name/root" /mnt
+  info "Mounting subvolumes ..."
+  local btrfs_opts="compress=zstd,noatime"
+  mount -o "subvol=@,$btrfs_opts" "$btrfs_part" /mnt
   mkdir -p /mnt/{boot,nix,home,var,tmp}
-  mount -t zfs "$pool_name/nix"   /mnt/nix
-  mount -t zfs "$pool_name/home"  /mnt/home
-  mount -t zfs "$pool_name/var"   /mnt/var
-  mount -t zfs "$pool_name/tmp"   /mnt/tmp
+  mount -o "subvol=@nix,$btrfs_opts"  "$btrfs_part" /mnt/nix
+  mount -o "subvol=@home,$btrfs_opts" "$btrfs_part" /mnt/home
+  mount -o "subvol=@var,$btrfs_opts"  "$btrfs_part" /mnt/var
+  mount -o "subvol=@tmp,$btrfs_opts"  "$btrfs_part" /mnt/tmp
   chmod 1777 /mnt/tmp
 
   mkdir -p /mnt/boot
   mount "$PART_BOOT" /mnt/boot
-
-  mkdir -p /mnt/etc/zfs
-  cp /etc/zfs/zpool.cache /mnt/etc/zfs/ 2>/dev/null || true
-}
-
-generate_host_id() {
-  HOSTID=$(head -c4 /dev/urandom | od -A none -t x4 | tr -d ' ')
-  info "Generated hostId: $HOSTID"
 }
 
 detect_timezone() {
@@ -226,8 +206,6 @@ detect_timezone() {
 generate_nixos_config() {
   info "Generating hardware config ..."
   nixos-generate-config --root /mnt --no-filesystems
-
-  local pool_name="rpool"
 
   info "Writing flake.nix ..."
   cat > /mnt/etc/nixos/flake.nix <<FLAKE
@@ -255,36 +233,40 @@ FLAKE
 
   local filesystems_cfg=""
 
+  local root_disk="/dev/disk/by-partlabel/NIXOS_ROOT"
+
   filesystems_cfg=$(cat <<FILESYSTEMS
-  boot.supportedFilesystems = [ "zfs" ];
-  boot.initrd.supportedFilesystems = [ "zfs" ];
-  boot.zfs.package = pkgs.zfs_unstable;
-  boot.zfs.forceImportRoot = true;
-  networking.hostId = "$HOSTID";
+  boot.supportedFilesystems = [ "btrfs" ];
+  boot.initrd.supportedFilesystems = [ "btrfs" ];
 
   fileSystems."/" = {
-    device = "$pool_name/root";
-    fsType = "zfs";
+    device = "$root_disk";
+    fsType = "btrfs";
+    options = [ "subvol=@" "compress=zstd" "noatime" ];
   };
 
   fileSystems."/nix" = {
-    device = "$pool_name/nix";
-    fsType = "zfs";
+    device = "$root_disk";
+    fsType = "btrfs";
+    options = [ "subvol=@nix" "compress=zstd" "noatime" ];
   };
 
   fileSystems."/home" = {
-    device = "$pool_name/home";
-    fsType = "zfs";
+    device = "$root_disk";
+    fsType = "btrfs";
+    options = [ "subvol=@home" "compress=zstd" "noatime" ];
   };
 
   fileSystems."/var" = {
-    device = "$pool_name/var";
-    fsType = "zfs";
+    device = "$root_disk";
+    fsType = "btrfs";
+    options = [ "subvol=@var" "compress=zstd" "noatime" ];
   };
 
   fileSystems."/tmp" = {
-    device = "$pool_name/tmp";
-    fsType = "zfs";
+    device = "$root_disk";
+    fsType = "btrfs";
+    options = [ "subvol=@tmp" "compress=zstd" "noatime" ];
   };
 FILESYSTEMS
 )
@@ -342,7 +324,7 @@ NET
     vim
     git
     htop
-    zfs
+    btrfs-progs
   ];
 
   system.stateVersion = "25.11";
@@ -359,7 +341,6 @@ run_install() {
 unmount_cleanup() {
   info "Unmounting ..."
   umount -R /mnt 2>/dev/null || true
-  zpool export rpool 2>/dev/null || true
 }
 
 cleanup() {
@@ -371,7 +352,7 @@ trap cleanup ERR
 main() {
   echo ""
   echo "=============================="
-  echo "  NixOS + ZFS Installer"
+  echo "  NixOS + Btrfs Installer"
   echo "=============================="
   echo ""
 
@@ -387,8 +368,7 @@ main() {
   confirm_destructive
 
   partition_disk
-  create_zpool
-  generate_host_id
+  create_btrfs
   detect_timezone
   generate_nixos_config
   run_install
@@ -437,12 +417,12 @@ confirm_post_install() {
   verify_installation() {
   info "Verifying installation ..."
   
-  info "Verifying ZFS pool ..."
-  zfs list -H >/dev/null 2>&1 || {
-    warn "ZFS pool verification failed!"
+  info "Verifying Btrfs filesystem ..."
+  btrfs filesystem show /dev/disk/by-partlabel/NIXOS_ROOT >/dev/null 2>&1 || {
+    warn "Btrfs filesystem verification failed!"
     return 1
   }
-  info "ZFS pool OK"
+  info "Btrfs filesystem OK"
   
   info "Verifying Nix configuration ..."
   zgrep -q "experimental-features.*flakes" /mnt/etc/nixos/configuration.nix 2>/dev/null || {
@@ -483,12 +463,9 @@ verify_installation
 
   info "Removing disk from system..."
   umount -R /mnt 2>/dev/null || true
-  zpool export rpool 2>/dev/null || true
-  unmount -l "$DISK"
 
   echo ""
   info "Disk removed. Reboot your system to boot."
-  info "Cockpit web UI will be available at: https://$HOSTNAME:9090"
 }
 
 main "$@"

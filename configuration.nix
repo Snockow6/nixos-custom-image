@@ -11,7 +11,7 @@ let
       echo "=============================="
       echo ""
       echo "1) Install NixOS (basic)"
-      echo "2) Install NixOS NAS (Cockpit + ZFS + Samba)"
+      echo "2) Install NixOS NAS (Cockpit + Btrfs + Samba)"
       echo "3) Reboot"
       echo "4) Shutdown"
       echo ""
@@ -34,10 +34,7 @@ in {
   networking.hostName = "nixosusbiso";
   system.stateVersion = "25.11";
 
-  boot.supportedFilesystems = [ "zfs" ];
-  boot.zfs.package = pkgs.zfs_unstable;
-  boot.zfs.forceImportRoot = false;
-  networking.hostId = "deadbeef";
+  boot.supportedFilesystems = [ "btrfs" ];
 
   services.getty.autologinUser = lib.mkForce "root";
 
@@ -55,6 +52,6 @@ in {
     vim
     git
     htop
-    zfs
+    btrfs-progs
   ];
 }

@@ -176,12 +176,12 @@ partition_disk() {
   blkdiscard -f "$DISK" 2>/dev/null || true
 
   sgdisk --new=1:0:+1G --typecode=1:ef00 --change-name=1:ESP "$DISK"
-  sgdisk --new=2:0:0   --typecode=2:8300 --change-name=2:NIXOS_ROOT  "$DISK"
+  sgdisk --new=2:0:0   --typecode=2:bf00 --change-name=2:ZFS  "$DISK"
 
   sgdisk --print "$DISK"
 
   PART_BOOT="${DISK}1"
-  PART_ROOT="${DISK}2"
+  PART_ZFS="${DISK}2"
 
   # Wait for kernel to pick up new partitions
   sleep 2
@@ -331,7 +331,7 @@ NET
   services.openssh.enable = true;
 
   services.cockpit = {
-    enableZfs = false;
+    enableZfs = true;
     enableMachines = true;
     origins = [
       "https://$HOSTNAME:9090"
@@ -355,6 +355,7 @@ NET
     git
     htop
     btrfs-progs
+    zfs
   ];
 
   system.stateVersion = "25.11";

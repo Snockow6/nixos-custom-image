@@ -273,8 +273,6 @@ NET
   imports = [ ./hardware-configuration.nix ];
 
   networking.hostName = "$HOSTNAME";
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
-  nixos.enableFlakesAtStartup = true;
 
   $filesystems_cfg
 

@@ -176,7 +176,7 @@ partition_disk() {
   blkdiscard -f "$DISK" 2>/dev/null || true
 
   sgdisk --new=1:0:+1G --typecode=1:ef00 --change-name=1:ESP "$DISK"
-  sgdisk --new=2:0:0   --typecode=2:bf00 --change-name=2:ZFS  "$DISK"
+  sgdisk --new=2:0:0   --typecode=2:8300 --change-name=2:NIXOS_ROOT  "$DISK"
 
   sgdisk --print "$DISK"
 

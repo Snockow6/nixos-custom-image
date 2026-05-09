@@ -28,19 +28,19 @@ select_disk() {
     model=$(lsblk -dn -o MODEL "/dev/$name" 2>/dev/null || echo "unknown")
     size=$(lsblk -dn -o SIZE "/dev/$name" 2>/dev/null || echo "?")
     echo "  [$i] /dev/$name  ($model, $size)"
-    ((i++))
+    i=$((i + 1))
   done
 
-  echo ""
-  prompt "Enter disk number to install onto:"
-  read -r disk_idx
-  echo ""
-  disk_idx="${disk_idx// /}"
-
-  if ! [[ "$disk_idx" =~ ^[0-9]+$ ]] || [[ $disk_idx -ge ${#disk_names[@]} ]]; then
-    error "Invalid selection."
-    exit 1
-  fi
+  while true; do
+    echo ""
+    prompt "Enter disk number to install onto:"
+    read -r disk_idx </dev/tty || true
+    disk_idx="${disk_idx// /}"
+    if [[ -n "$disk_idx" ]] && [[ "$disk_idx" =~ ^[0-9]+$ ]] && [[ $disk_idx -lt ${#disk_names[@]} ]]; then
+      break
+    fi
+    error "Invalid selection. Try again."
+  done
 
   DISK="/dev/${disk_names[$disk_idx]}"
   info "Selected disk: $DISK"
@@ -48,7 +48,7 @@ select_disk() {
 
 ask_hostname() {
   prompt "Enter hostname for the installed system:"
-  read -r HOSTNAME
+  read -r HOSTNAME </dev/tty || true
   if [[ -z "$HOSTNAME" ]]; then
     error "Hostname cannot be empty."
     exit 1
@@ -58,14 +58,14 @@ ask_hostname() {
 
 ask_user_credentials() {
   prompt "Enter username for the primary user:"
-  read -r USERNAME
+  read -r USERNAME </dev/tty || true
   if [[ -z "$USERNAME" ]]; then
     error "Username cannot be empty."
     exit 1
   fi
 
   prompt "Enter password for $USERNAME:"
-  read -rs PASSWORD
+  read -rs PASSWORD </dev/tty || true
   echo ""
   if [[ -z "$PASSWORD" ]]; then
     error "Password cannot be empty."
@@ -73,7 +73,7 @@ ask_user_credentials() {
   fi
 
   prompt "Confirm password:"
-  read -rs PASSWORD_CONFIRM
+  read -rs PASSWORD_CONFIRM </dev/tty || true
   echo ""
   if [[ "$PASSWORD" != "$PASSWORD_CONFIRM" ]]; then
     error "Passwords do not match."
@@ -88,17 +88,17 @@ ask_network_config() {
   prompt "Configure networking:"
   echo "  1) DHCP (automatic)"
   echo "  2) Static IP"
-  read -r net_opt
+  read -r net_opt </dev/tty || true
 
   case "$net_opt" in
     2)
       NET_USE_DHCP=false
       prompt "Enter interface name [eth0]:"
-      read -r NET_IFACE
+      read -r NET_IFACE </dev/tty || true
       NET_IFACE=${NET_IFACE:-eth0}
 
       prompt "Enter IP address with prefix (e.g. 192.168.1.100/24):"
-      read -r NET_IP
+      read -r NET_IP </dev/tty || true
       NET_ADDR="${NET_IP%/*}"
       NET_PREFIX="${NET_IP#*/}"
 
@@ -108,10 +108,10 @@ ask_network_config() {
       fi
 
       prompt "Enter gateway:"
-      read -r NET_GW
+      read -r NET_GW </dev/tty || true
 
       prompt "Enter DNS servers (comma-separated, e.g. 1.1.1.1,8.8.8.8):"
-      read -r NET_DNS
+      read -r NET_DNS </dev/tty || true
       NET_DNS_NIX=""
       IFS=',' read -ra dns_arr <<< "$NET_DNS"
       for dns in "${dns_arr[@]}"; do
@@ -131,7 +131,7 @@ confirm_destructive() {
   warn "This will DESTROY ALL DATA on $DISK!"
   echo ""
   prompt "Type YES (in uppercase) to continue:"
-  read -r confirm
+  read -r confirm </dev/tty || true
   if [[ "$confirm" != "YES" ]]; then
     info "Aborted."
     exit 1
@@ -357,7 +357,34 @@ main() {
   if [[ "$NET_USE_DHCP" != "true" ]]; then
     info "Static IP: $NET_ADDR/$NET_PREFIX"
   fi
-  info "You may now reboot."
+  confirm_post_install
+}
+
+confirm_post_install() {
+  echo ""
+  warn "Installation complete!"
+  echo "  - Disk: $DISK"
+  echo "  - Hostname: $HOSTNAME"
+  echo "  - User: $USERNAME"
+  if [[ "$NET_USE_DHCP" != "true" ]]; then
+    info "  - Static IP: $NET_ADDR/$NET_PREFIX"
+  fi
+  echo ""
+  warn "You will need to unmount $DISK to boot the installed system."
+  echo ""
+  prompt "Type YES to remove the disk and boot:"
+  read -r confirm </dev/tty || true
+  if [[ "$confirm" != "YES" ]]; then
+    info "Skipping disk removal. Install aborted."
+    exit 1
+  fi
+
+  info "Removing disk from system..."
+  umount -R /mnt 2>/dev/null || true
+  zpool export rpool 2>/dev/null || true
+  unmount -l "$DISK"
+  echo ""
+  info "Disk removed. Reboot your system to boot."
 }
 
 main "$@"

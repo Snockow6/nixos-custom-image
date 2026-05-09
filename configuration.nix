@@ -1,7 +1,7 @@
 { config, pkgs, lib, ... }:
 let
-  basic-installer = pkgs.writeShellScriptBin "install" (builtins.readFile ./install.sh);
-  nas-installer = pkgs.writeShellScriptBin "install-nixnas" (builtins.readFile ./install-nixnas.sh);
+  basic-installer = pkgs.writeShellScriptBin "nixos-install-basic" (builtins.readFile ./install.sh);
+  nas-installer = pkgs.writeShellScriptBin "nixos-install-nas" (builtins.readFile ./install-nixnas.sh);
 
   menu-script = pkgs.writeShellScriptBin "nixos-installer" ''
     while true; do
@@ -18,8 +18,8 @@ let
       printf "Select option: "
       read -r opt
       case "$opt" in
-        1) install ;;
-        2) install-nixnas ;;
+        1) nixos-install-basic ;;
+        2) nixos-install-nas ;;
         3) reboot ;;
         4) poweroff ;;
         *) continue ;;

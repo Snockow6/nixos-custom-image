@@ -213,8 +213,29 @@ generate_nixos_config() {
   info "Generating hardware config ..."
   nixos-generate-config --root /mnt --no-filesystems
 
-  local filesystems_cfg=""
   local pool_name="rpool"
+
+  info "Writing flake.nix ..."
+  cat > /mnt/etc/nixos/flake.nix <<FLAKE
+{
+  description = "NixOS configuration";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+  };
+
+  outputs = { self, nixpkgs }: {
+    nixosConfigurations."$HOSTNAME" = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./configuration.nix
+      ];
+    };
+  };
+}
+FLAKE
+
+  local filesystems_cfg=""
 
   filesystems_cfg=$(cat <<FILESYSTEMS
   boot.supportedFilesystems = [ "zfs" ];
@@ -278,6 +299,8 @@ NET
 
   $networking_cfg
 
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
@@ -309,7 +332,7 @@ CONFIG
 
 run_install() {
   info "Running nixos-install ..."
-  nixos-install --no-root-passwd --root /mnt <<<""
+  nixos-install --no-root-passwd --root /mnt --flake "/mnt/etc/nixos#$HOSTNAME" <<<""
   info "Installation complete!"
 }
 
@@ -401,7 +424,7 @@ confirm_post_install() {
   info "ZFS pool OK"
   
   info "Verifying Nix configuration ..."
-  zgrep -q "nixos.enableFlakesAtStartup = true" /mnt/etc/nixos/configuration.nix 2>/dev/null || {
+  zgrep -q "experimental-features.*flakes" /mnt/etc/nixos/configuration.nix 2>/dev/null || {
     warn "Flakes configuration not found in configuration.nix"
     return 1
   }

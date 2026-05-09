@@ -376,8 +376,17 @@ check_internet() {
 }
 
 confirm_post_install() {
-  if ! check_internet; then
-    info "Skipping post-install updates (network issues detected)."
+  info "Checking internet connectivity ..."
+  if ! ping -c 3 -W 2 ipv4.google.com >/dev/null 2>&1; then
+    warn "No internet connection detected."
+  else
+    if ! curl -s --connect-timeout 5 https://nixos.org/channels/release-2511 | grep -q nixos-25.11; then
+      warn "Cannot verify NixOS channel - ensure time is synchronized and Nix channels are accessible."
+    else
+      info "Applying latest channel updates ..."
+      nix-channel --update --ignore-externals --no-daemon >/dev/null 2>&1 || true
+      info "Channel updates applied."
+    fi
   fi
 
   echo ""
@@ -402,14 +411,6 @@ confirm_post_install() {
   umount -R /mnt 2>/dev/null || true
   zpool export rpool 2>/dev/null || true
   unmount -l "$DISK"
-  
-  if ! check_internet; then
-    info "Updates were not applied due to network issues. Run 'sudo nix-channel --update' after booting."
-  else
-    info "Applying latest channel updates ..."
-    nix-channel --update --ignore-externals --no-daemon >/dev/null 2>&1 || true
-    info "Channel updates applied."
-  fi
 
   echo ""
   info "Disk removed. Reboot your system to boot."

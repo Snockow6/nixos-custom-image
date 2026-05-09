@@ -51,6 +51,7 @@ confirm_destructive() {
 partition_disk() {
   info "Partitioning $DISK ..."
 
+  umount -R "${DISK}"?* 2>/dev/null || true
   wipefs -a "$DISK" >/dev/null 2>&1 || true
 
   sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true

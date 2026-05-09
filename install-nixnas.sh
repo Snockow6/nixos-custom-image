@@ -241,6 +241,17 @@ generate_host_id() {
   info "Generated hostId: $HOSTID"
 }
 
+detect_timezone() {
+  if command -v timedatectl &>/dev/null; then
+    TIMEZONE=$(timedatectl show -p Timezone --value 2>/dev/null || true)
+  fi
+  if [[ -z "$TIMEZONE" ]] && [[ -L /etc/localtime ]]; then
+    TIMEZONE=$(readlink -f /etc/localtime 2>/dev/null | sed 's|^/usr/share/zoneinfo/||' || true)
+  fi
+  TIMEZONE="${TIMEZONE:-UTC}"
+  info "Detected timezone: $TIMEZONE"
+}
+
 generate_nixos_config() {
   info "Generating hardware config ..."
   nixos-generate-config --root /mnt --no-filesystems
@@ -333,7 +344,7 @@ NET
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  time.timeZone = "UTC";
+  time.timeZone = "$TIMEZONE";
 
   services.openssh.enable = true;
 
@@ -409,6 +420,7 @@ main() {
   partition_disk
   create_zpool
   generate_host_id
+  detect_timezone
   generate_nixos_config
   run_install
   unmount_cleanup

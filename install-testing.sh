@@ -51,13 +51,16 @@ confirm_destructive() {
 partition_disk() {
   info "Partitioning $DISK ..."
 
-  sgdisk --zap-all "$DISK" 2>/dev/null || true
-  sgdisk --clear "$DISK" 2>/dev/null || true
+  umount -R "${DISK}"?* 2>/dev/null || true
+  wipefs -a "$DISK" >/dev/null 2>&1 || true
+
+  sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
+  sgdisk --clear "$DISK" >/dev/null 2>&1 || true
 
   blkdiscard -f "$DISK" 2>/dev/null || true
 
-  sgdisk --new=1:0:+1G --typecode=1:ef00 --change-name=1:ESP "$DISK"
-  sgdisk --new=2:0:0   --typecode=2:8300 --change-name=2:NIXOS_ROOT  "$DISK"
+  sgdisk --new=1:0:+1G --typecode=1:ef00 --change-name=1:ESP "$DISK" >/dev/null 2>&1 || true
+  sgdisk --new=2:0:0   --typecode=2:8300 --change-name=2:NIXOS_ROOT  "$DISK" >/dev/null 2>&1 || true
 
   sgdisk --print "$DISK"
 

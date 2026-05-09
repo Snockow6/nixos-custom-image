@@ -193,7 +193,7 @@ partition_disk() {
 }
 
 create_btrfs() {
-  local btrfs_part="$PART_ROOT"
+  local btrfs_part="$PART_ZFS"
 
   info "Formatting $btrfs_part as Btrfs ..."
   mkfs.btrfs -f -L NIXOS_ROOT "$btrfs_part"

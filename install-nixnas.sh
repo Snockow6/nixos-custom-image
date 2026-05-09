@@ -16,7 +16,7 @@ verify_installation() {
   info "Verifying installation ..."
   
   info "Verifying Btrfs filesystem ..."
-  btrfs filesystem show /dev/disk/by-partlabel/NIXOS_ROOT >/dev/null 2>&1 || {
+  btrfs filesystem show /dev/disk/by-uuid/"$BTRFS_UUID" >/dev/null 2>&1 || {
     warn "Btrfs filesystem verification failed!"
     return 1
   }
@@ -198,6 +198,9 @@ create_btrfs() {
   info "Formatting $btrfs_part as Btrfs ..."
   mkfs.btrfs -f -L NIXOS_ROOT "$btrfs_part"
 
+  BTRFS_UUID=$(blkid -s UUID -o value "$btrfs_part")
+  info "Filesystem UUID: $BTRFS_UUID"
+
   info "Creating Btrfs subvolumes ..."
   mount "$btrfs_part" /mnt
   btrfs subvolume create /mnt/@
@@ -283,7 +286,7 @@ NET
 )
   fi
 
-  local root_disk="/dev/disk/by-partlabel/NIXOS_ROOT"
+  local root_disk="/dev/disk/by-uuid/$BTRFS_UUID"
 
   info "Writing configuration.nix ..."
   cat > /mnt/etc/nixos/configuration.nix <<CONFIG

@@ -39,6 +39,14 @@ in {
 
   boot.supportedFilesystems = [ "btrfs" ];
 
+  services.openssh.enable = true;
+  services.openssh.settings.PasswordAuthentication = false;
+  services.openssh.settings.KbdInteractiveAuthentication = false;
+
+  users.users.root.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGn4D6yYQ0e48ZgIHtgfMzBcZGI/JMGBXjS6htTjY4OF nathan@nathan-pc"
+  ];
+
   services.getty.autologinUser = lib.mkForce "root";
 
   programs.bash.loginShellInit = ''

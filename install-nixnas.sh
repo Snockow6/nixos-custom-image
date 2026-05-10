@@ -298,8 +298,9 @@ NET
   networking.hostName = "$HOSTNAME";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  boot.supportedFilesystems = [ "btrfs" ];
-  boot.initrd.supportedFilesystems = [ "btrfs" ];
+  boot.supportedFilesystems = [ "btrfs" "zfs" ];
+  boot.initrd.supportedFilesystems = [ "btrfs" "zfs" ];
+  boot.zfs.forceImportAll = false;
 
   fileSystems."/" = {
     device = "$root_disk";
@@ -342,6 +343,7 @@ NET
 
   services.cockpit = {
     enableMachines = true;
+    enableZfs = true;
     origins = [
       "https://$HOSTNAME:9090"
       "https://localhost:9090"

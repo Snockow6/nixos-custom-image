@@ -41,6 +41,7 @@ in {
   system.stateVersion = "25.11";
 
   boot.supportedFilesystems = [ "btrfs" ];
+  boot.kernelParams = [ "copytoram" ];
 
   services.udisks2.enable = false;
 

@@ -192,7 +192,6 @@ FLAKE
       "http://$HOSTNAME:9090"
     ];
   };
-
   users.users.root = {
     openssh.authorizedKeys.keys = [];
   };

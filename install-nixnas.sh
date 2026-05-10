@@ -296,6 +296,7 @@ NET
   imports = [ ./hardware-configuration.nix ];
 
   networking.hostName = "$HOSTNAME";
+  networking.hostId = "$HOST_ID";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   boot.supportedFilesystems = [ "btrfs" "zfs" ];
@@ -411,6 +412,7 @@ main() {
   partition_disk
   create_btrfs
   detect_timezone
+  HOST_ID=$(openssl rand -hex 4 2>/dev/null || echo "deadbeef")
   generate_nixos_config
   run_install
   unmount_cleanup

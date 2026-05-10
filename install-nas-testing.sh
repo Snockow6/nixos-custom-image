@@ -103,6 +103,7 @@ generate_nixos_config() {
   nixos-generate-config --root /mnt --no-filesystems
 
   HOSTNAME="nixnas"
+  HOST_ID=$(openssl rand -hex 4 2>/dev/null || echo "deadbeef")
   USERNAME="nixos"
   PASSWORD="nixos"
   NET_USE_DHCP=true
@@ -141,6 +142,7 @@ FLAKE
   imports = [ ./hardware-configuration.nix ];
 
   networking.hostName = "$HOSTNAME";
+  networking.hostId = "$HOST_ID";
   networking.useDHCP = true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 

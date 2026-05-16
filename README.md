@@ -32,20 +32,6 @@ The NAS installer also makes Cockpit available at `https://<hostname>:9090`.
 
 Automated (non-interactive) testing variants of both installers are available on the `testing` branch.
 
-## After Installation
-
-Once the installed system boots, the generated flake configuration is available at `/etc/nixos/flake/`. It contains:
-
-- `flake.nix` — the flake definition
-- `flake.lock` — pinned nixpkgs revision
-- `deploy` — executable script to rebuild the system:
-
-```bash
-sudo /etc/nixos/flake/deploy
-```
-
-This runs `nixos-rebuild switch --flake /etc/nixos/flake#<hostname>` to apply configuration changes.
-
 ## Files
 
 | File | Purpose |

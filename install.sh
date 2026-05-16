@@ -382,24 +382,13 @@ main() {
   detect_timezone
   generate_nixos_config
   run_install
-  info "Creating /etc/nixos/flake/ and copying flake files ..."
-  mkdir -p /mnt/etc/nixos/flake
-  cp /mnt/etc/nixos/flake.nix /mnt/etc/nixos/flake/
-  cp /mnt/etc/nixos/flake.lock /mnt/etc/nixos/flake/ 2>/dev/null || true
-  cat > /mnt/etc/nixos/flake/deploy << DEPLOY
-#!/usr/bin/env bash
-set -euo pipefail
-cd "\$(dirname "\$0")"
-nixos-rebuild switch --flake .#$HOSTNAME
-DEPLOY
-  chmod +x /mnt/etc/nixos/flake/deploy
   unmount_cleanup
 
   echo ""
   info "NixOS has been installed to $DISK!"
   info "Hostname: $HOSTNAME"
   info "User: $USERNAME (password you provided)"
-  warn "Password is stored in plaintext in /etc/nixos/flake/configuration.nix — change it after first login with passwd"
+  warn "Password is stored in plaintext in /etc/nixos/configuration.nix — change it after first login with passwd"
   if [[ "$NET_USE_DHCP" != "true" ]]; then
     info "Static IP: $NET_ADDR/$NET_PREFIX"
   fi

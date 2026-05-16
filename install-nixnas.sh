@@ -351,6 +351,9 @@ NET
       "http://$HOSTNAME:9090"
     ];
   };
+
+  networking.firewall.allowedTCPPorts = [ 139 445 ];
+  networking.firewall.allowedUDPPorts = [ 137 138 ];
   users.users.root = {
     openssh.authorizedKeys.keys = [];
   };

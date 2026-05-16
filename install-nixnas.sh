@@ -432,6 +432,7 @@ DEPLOY
   info "NixOS NAS has been installed to $DISK!"
   info "Hostname: $HOSTNAME"
   info "User: $USERNAME (password you provided)"
+  warn "Password is stored in plaintext in /etc/nixos/flake/configuration.nix — change it after first login with passwd"
   if [[ "$NET_USE_DHCP" != "true" ]]; then
     info "Static IP: $NET_ADDR/$NET_PREFIX"
   fi

@@ -273,6 +273,7 @@ DEPLOY
   info "NixOS NAS has been installed to $DISK!"
   info "Hostname: nixnas"
   info "User: nixos (password: nixos)"
+  warn "Password is stored in plaintext in /etc/nixos/flake/configuration.nix — change it after first login with passwd"
   echo ""
   info "Installation complete! You may now reboot."
 }

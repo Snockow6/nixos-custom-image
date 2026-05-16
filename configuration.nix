@@ -2,8 +2,7 @@
 let
   basic-installer = pkgs.writeShellScriptBin "nixos-install-basic" (builtins.readFile ./install.sh);
   nas-installer = pkgs.writeShellScriptBin "nixos-install-nas" (builtins.readFile ./install-nixnas.sh);
-  testing-installer = pkgs.writeShellScriptBin "nixos-install-testing" (builtins.readFile ./install-testing.sh);
-  nas-testing-installer = pkgs.writeShellScriptBin "nixos-install-nas-testing" (builtins.readFile ./install-nas-testing.sh);
+
 
   menu-script = pkgs.writeShellScriptBin "nixos-installer" ''
     while true; do
@@ -14,20 +13,16 @@ let
       echo ""
       echo "1) Install NixOS (basic)"
       echo "2) Install NixOS NAS (Cockpit + Btrfs + Samba)"
-      echo "3) Install NixOS (testing - automated)"
-      echo "4) Install NixOS NAS (testing - automated)"
-      echo "5) Reboot"
-      echo "6) Shutdown"
+      echo "3) Reboot"
+      echo "4) Shutdown"
       echo ""
       printf "Select option: "
       read -r opt
       case "$opt" in
         1) nixos-install-basic ;;
         2) nixos-install-nas ;;
-        3) nixos-install-testing ;;
-        4) nixos-install-nas-testing ;;
-        5) reboot ;;
-        6) poweroff ;;
+        3) reboot ;;
+        4) poweroff ;;
         *) continue ;;
       esac
       echo ""
@@ -65,8 +60,7 @@ in {
   environment.systemPackages = with pkgs; [
     basic-installer
     nas-installer
-    testing-installer
-    nas-testing-installer
+
     menu-script
     vim
     git

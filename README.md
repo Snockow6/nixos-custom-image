@@ -19,18 +19,19 @@ cp result/iso/*.iso /dev/sdX
 Boot the ISO — it auto-logs in as root and presents a menu:
 
 1. **Install NixOS (basic)** — runs `install.sh` with Btrfs on the target disk
-2. **Install NixOS NAS** — runs `install-nixnas.sh`, same ZFS layout + deploys the [cockpit-nas](https://github.com/Snockow6/nixos-flake-cockpit-nas) flake (Cockpit, Samba, Netdata, Podman)
-3. **Reboot**
-4. **Shutdown**
+2. **Install NixOS NAS** — runs `install-nixnas.sh`, Btrfs layout + deploys the [cockpit-nas](https://github.com/Snockow6/nixos-flake-cockpit-nas) flake (Cockpit, Samba, Netdata, Podman)
+3. **Install NixOS KDE** — runs `install-kde.sh`, Btrfs layout + KDE Plasma 6 desktop, auto-detects NVIDIA GPUs and installs the proprietary driver
+4. **Reboot**
+5. **Shutdown**
 
-Both installers prompt for:
+All installers prompt for:
 - Target disk (lists available devices)
 - Hostname
 - Username and password
 
 The NAS installer also makes Cockpit available at `https://<hostname>:9090`.
 
-Automated (non-interactive) testing variants of both installers are available on the `testing` branch.
+Automated (non-interactive) testing variants of the basic and NAS installers are available on the `testing` branch.
 
 ## Files
 
@@ -40,3 +41,4 @@ Automated (non-interactive) testing variants of both installers are available on
 | `configuration.nix` | ISO config — Btrfs, autologin, installer menu |
 | `install.sh` | Basic NixOS installer (Btrfs + systemd-boot) |
 | `install-nixnas.sh` | NAS installer (adds cockpit-nas flake to the installed system) |
+| `install-kde.sh` | KDE Plasma 6 installer (auto-detects NVIDIA GPU) |

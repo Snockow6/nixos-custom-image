@@ -302,7 +302,6 @@ NET
   boot.supportedFilesystems = [ "btrfs" "zfs" ];
   boot.initrd.supportedFilesystems = [ "btrfs" "zfs" ];
   boot.zfs.forceImportAll = false;
-  boot.zfs.forceImportRoot = true;
   services.zfs.autoScrub.enable = true;
 
   fileSystems."/" = {

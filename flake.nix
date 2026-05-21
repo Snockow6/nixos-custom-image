@@ -2,7 +2,7 @@
   description = "Custom NixOS live ISO and netboot image with interactive installers";
 
   inputs = {
-    nixpkgs.url = "git+ssh://git@git.taile3c5e.ts.net/snockow6/nixpkgs?ref=nixos-25.11&shallow=1";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
   };
 
   outputs = { self, nixpkgs }: let

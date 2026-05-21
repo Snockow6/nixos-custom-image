@@ -252,7 +252,7 @@ generate_nixos_config() {
   description = "NixOS NAS configuration";
 
   inputs = {
-    nixpkgs.url = "git+ssh://git@git.taile3c5e.ts.net/snockow6/nixpkgs?ref=nixos-25.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     cockpit-nas.url = "github:Snockow6/nixos-flake-cockpit-nas";
   };
 

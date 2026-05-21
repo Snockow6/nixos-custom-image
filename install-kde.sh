@@ -232,7 +232,7 @@ generate_nixos_config() {
   description = "NixOS KDE Plasma configuration";
 
   inputs = {
-    nixpkgs.url = "git+ssh://git@git.taile3c5e.ts.net/snockow6/nixpkgs?ref=nixos-25.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
   };
 
   outputs = { self, nixpkgs }: {

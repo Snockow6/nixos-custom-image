@@ -14,6 +14,14 @@ The ISO is written to `result/iso/`. Write it to a USB drive:
 cp result/iso/*.iso /dev/sdX
 ```
 
+A netboot variant can also be built for PXE/HTTP boot:
+
+```bash
+nix build .#netboot
+```
+
+The `result/` directory contains `bzImage`, `initrd`, and `netboot.ipxe` — serve these from a TFTP/web server and chainload from iPXE.
+
 ## Usage
 
 Boot the ISO — it auto-logs in as root and presents a menu:
@@ -37,7 +45,7 @@ Automated (non-interactive) testing variants of the basic and NAS installers are
 
 | File | Purpose |
 |------|---------|
-| `flake.nix` | Flake that builds the ISO |
+| `flake.nix` | Flake that builds the ISO and netboot image |
 | `configuration.nix` | ISO config — Btrfs, autologin, installer menu |
 | `install.sh` | Basic NixOS installer (Btrfs + systemd-boot) |
 | `install-nixnas.sh` | NAS installer (adds cockpit-nas flake to the installed system) |

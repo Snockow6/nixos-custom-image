@@ -4,17 +4,16 @@
       "locked": {
         "lastModified": 1779102034,
         "narHash": "sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg=",
-        "ref": "nixos-25.11",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
         "rev": "687f05a9184cad4eaf905c48b63649e3a86f5433",
-        "shallow": true,
-        "type": "git",
-        "url": "ssh://git@git.taile3c5e.ts.net/snockow6/nixpkgs"
+        "type": "github"
       },
       "original": {
+        "owner": "NixOS",
         "ref": "nixos-25.11",
-        "shallow": true,
-        "type": "git",
-        "url": "ssh://git@git.taile3c5e.ts.net/snockow6/nixpkgs"
+        "repo": "nixpkgs",
+        "type": "github"
       }
     },
     "root": {

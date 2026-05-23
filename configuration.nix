@@ -3,6 +3,7 @@ let
   basic-installer = pkgs.writeShellScriptBin "nixos-install-basic" (builtins.readFile ./install.sh);
   nas-installer = pkgs.writeShellScriptBin "nixos-install-nas" (builtins.readFile ./install-nixnas.sh);
   kde-installer = pkgs.writeShellScriptBin "nixos-install-kde" (builtins.readFile ./install-kde.sh);
+  legacy-installer = pkgs.writeShellScriptBin "nixos-install-legacy" (builtins.readFile ./install-legacy.sh);
 
   menu-script = pkgs.writeShellScriptBin "nixos-installer" ''
     while true; do
@@ -11,11 +12,12 @@ let
       echo "  NixOS Custom Installer"
       echo "=============================="
       echo ""
-      echo "1) Install NixOS (basic)"
+      echo "1) Install NixOS (basic, UEFI)"
       echo "2) Install NixOS NAS (Cockpit + Btrfs + Samba)"
       echo "3) Install NixOS KDE (Plasma Desktop)"
-      echo "4) Reboot"
-      echo "5) Shutdown"
+      echo "4) Install NixOS (legacy BIOS/MBR)"
+      echo "5) Reboot"
+      echo "6) Shutdown"
       echo ""
       printf "Select option: "
       read -r opt
@@ -23,8 +25,9 @@ let
         1) nixos-install-basic ;;
         2) nixos-install-nas ;;
         3) nixos-install-kde ;;
-        4) reboot ;;
-        5) poweroff ;;
+        4) nixos-install-legacy ;;
+        5) reboot ;;
+        6) poweroff ;;
         *) continue ;;
       esac
       echo ""
@@ -63,6 +66,7 @@ in {
     basic-installer
     nas-installer
     kde-installer
+    legacy-installer
     menu-script
     vim
     git

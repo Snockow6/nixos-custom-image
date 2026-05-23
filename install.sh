@@ -158,8 +158,13 @@ partition_disk() {
 
   sgdisk --print "$DISK"
 
-  PART_BOOT="${DISK}1"
-  PART_ROOT="${DISK}2"
+  if [[ "$DISK" == *"nvme"* ]] || [[ "$DISK" == *"mmc"* ]]; then
+    PART_BOOT="${DISK}p1"
+    PART_ROOT="${DISK}p2"
+  else
+    PART_BOOT="${DISK}1"
+    PART_ROOT="${DISK}2"
+  fi
 
   # Wait for kernel to pick up new partitions
   sleep 2

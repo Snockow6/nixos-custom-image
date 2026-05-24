@@ -4,6 +4,7 @@ let
   nas-installer = pkgs.writeShellScriptBin "nixos-install-nas" (builtins.readFile ./install-nixnas.sh);
   kde-installer = pkgs.writeShellScriptBin "nixos-install-kde" (builtins.readFile ./install-kde.sh);
   legacy-installer = pkgs.writeShellScriptBin "nixos-install-legacy" (builtins.readFile ./install-legacy.sh);
+  clone-disk = pkgs.writeShellScriptBin "nixos-clone-disk" (builtins.readFile ./clone-disk.sh);
 
   menu-script = pkgs.writeShellScriptBin "nixos-installer" ''
     while true; do
@@ -16,8 +17,9 @@ let
       echo "2) Install NixOS NAS (Cockpit + Btrfs + Samba)"
       echo "3) Install NixOS KDE (Plasma Desktop)"
       echo "4) Install NixOS (legacy BIOS/MBR)"
-      echo "5) Reboot"
-      echo "6) Shutdown"
+      echo "5) Clone disk to another"
+      echo "6) Reboot"
+      echo "7) Shutdown"
       echo ""
       printf "Select option: "
       read -r opt
@@ -26,8 +28,9 @@ let
         2) nixos-install-nas ;;
         3) nixos-install-kde ;;
         4) nixos-install-legacy ;;
-        5) reboot ;;
-        6) poweroff ;;
+        5) nixos-clone-disk ;;
+        6) reboot ;;
+        7) poweroff ;;
         *) continue ;;
       esac
       echo ""
@@ -67,6 +70,7 @@ in {
     nas-installer
     kde-installer
     legacy-installer
+    clone-disk
     menu-script
     vim
     git

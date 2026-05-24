@@ -380,6 +380,9 @@ NET
   system.stateVersion = "25.11";
 }
 CONFIG
+
+  chmod 700 /mnt/etc/nixos
+  chmod 600 /mnt/etc/nixos/*.nix
 }
 
 run_install() {
